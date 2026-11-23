@@ -300,6 +300,18 @@ footer a:hover{color:var(--chalk)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,30px);opacity:0;background:var(--chalk);color:var(--ink);padding:16px 22px;border-radius:999px;font:600 14px/1.2 var(--sans);box-shadow:0 14px 40px rgba(0,0,0,.4);transition:.5s var(--ease);pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* phone product sheet: one smooth scroll (photo + details), floating close, swipe down to close */
+@media (max-width:899px){
+  #pv{place-items:end center}
+  #pv .box{display:block;height:calc(100% - env(safe-area-inset-top) - 8px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:22px 22px 0 0;transition:transform .55s cubic-bezier(.22,.8,.22,1)}
+  #pv .box::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(0,0,0,.18);z-index:6}
+  .gal{overflow:hidden}
+  .gal .rail{max-height:none;will-change:transform}
+  .gal .rail img{aspect-ratio:1/1.05}
+  .info{overflow:visible;padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  #pv .x{position:sticky;top:12px;float:right;margin:12px 12px -56px 0}
+}
 </style>
 </head>
 <body>
@@ -495,7 +507,7 @@ function openPV(h,push=true){
   sel=P.ok[0].split('-').map(Number); qty=1; $('#pvQ').textContent=1;
   $('#pvCat').textContent=P.c==='Decals'?'Decal':P.c.replace(/s$/,'');
   $('#pvName').textContent=P.n; $('#pvDet').innerHTML=P.d.map(d=>`<li>${esc(d)}</li>`).join('');
-  gallery(); opts(); $('.info').scrollTop=0;
+  gallery(); opts(); $('.info').scrollTop=0; pvBox.scrollTop=0; pvRail.style.transform='';
   pv.classList.add('on'); pv.setAttribute('aria-hidden','false'); lock();
   if(push&&location.hash!=='#p='+h) history.pushState({pv:h},'','#p='+h);
   if(matchMedia('(hover:hover)').matches)setTimeout(()=>$('#pv .x').focus({preventScroll:true}),60);
@@ -507,6 +519,18 @@ function closePV(fromPop=false){
   lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});
 }
 pv.querySelector('[data-close]').onclick=()=>closePV();
+/* phone sheet: photo glides as you scroll, swipe down from the top to close */
+const pvBox=pv.querySelector('.box'), pvRail=$('#rail');
+let pvTick=false;
+pvBox.addEventListener('scroll',()=>{if(pvTick||innerWidth>=900)return; pvTick=true; requestAnimationFrame(()=>{const st=pvBox.scrollTop; pvRail.style.transform=st>0?`translate3d(0,${st*.35}px,0)`:''; pvTick=false})},{passive:true});
+let ty0=null,tx0=0,tdy=0,dragging=false;
+pvBox.addEventListener('touchstart',e=>{if(innerWidth>=900||pvBox.scrollTop>2){ty0=null;return} ty0=e.touches[0].clientY; tx0=e.touches[0].clientX; tdy=0; dragging=false},{passive:true});
+pvBox.addEventListener('touchmove',e=>{if(ty0==null)return; const t=e.touches[0]; tdy=t.clientY-ty0; const dx=Math.abs(t.clientX-tx0);
+  if(!dragging&&(tdy<0||dx>Math.abs(tdy))){if(Math.abs(tdy)>8||dx>8)ty0=null; return}
+  if(tdy>6&&pvBox.scrollTop<=0){dragging=true; e.preventDefault(); pvBox.style.transition='none'; pvBox.style.transform=`translate3d(0,${tdy}px,0)`; scrim.style.opacity=Math.max(0,1-tdy/500)}},{passive:false});
+pvBox.addEventListener('touchend',()=>{if(!dragging){ty0=null;return} pvBox.style.transition=''; scrim.style.opacity='';
+  if(tdy>110){pvBox.style.transform=''; closePV()} else {pvBox.style.transform=''} ty0=null; dragging=false});
+
 addEventListener('popstate',()=>{const m=location.hash.match(/^#p=(.+)$/); if(m&&BY[m[1]])openPV(m[1],false); else closePV(true)});
 
 /* ---------- bag ---------- */
