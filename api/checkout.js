@@ -1,19 +1,21 @@
 // Creates a Square hosted checkout for the shop bag and returns its URL.
 // Prices are looked up here from shop/catalog.json, never trusted from the browser.
-// Needs Vercel env vars: SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID
-// Optional: SQUARE_ENV=sandbox, SHIPPING_FEE_CENTS (flat shipping added at checkout).
+// Setup: see SQUARE_SETUP.md. Check the connection at /api/square-status.
 const crypto = require('crypto');
 const CATALOG = require('../shop/catalog.json');
+const { settings, square } = require('./_square');
 const BY = Object.fromEntries(CATALOG.map(p => [p.h, p]));
 
 module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'method' }); }
-  const token = process.env.SQUARE_ACCESS_TOKEN, location = process.env.SQUARE_LOCATION_ID;
-  if (!token || !location) return res.status(503).json({ error: 'not_connected' });
+  const s = settings();
+  if (!s.token || !s.location) return res.status(503).json({ error: 'not_connected' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
   const items = body && Array.isArray(body.items) ? body.items.slice(0, 40) : [];
+  const taxOn = parseFloat(s.taxPercent) > 0;
   const lines = [];
   for (const it of items) {
     const p = BY[it && it.h];
@@ -23,34 +25,39 @@ module.exports = async (req, res) => {
     const qty = Math.max(1, Math.min(20, parseInt(it.q, 10) || 1));
     const variation = p.opts.map((o, i) => (o.v.length > 1 ? o.v[it.sel[i]].n : null)).filter(Boolean).join(' / ');
     lines.push({
-      name: p.n,
-      ...(variation ? { variation_name: variation } : {}),
+      name: p.n.slice(0, 512),
+      ...(variation ? { variation_name: variation.slice(0, 400) } : {}),
       quantity: String(qty),
       base_price_money: { amount: p.vp[key] || p.base, currency: 'USD' },
+      ...(taxOn && s.taxable.includes(p.c) ? { applied_taxes: [{ tax_uid: 'sales-tax' }] } : {}),
     });
   }
   if (!lines.length) return res.status(400).json({ error: 'empty' });
 
   const origin = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
-  const ship = parseInt(process.env.SHIPPING_FEE_CENTS, 10);
-  const api = process.env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com';
-  const r = await fetch(`${api}/v2/online-checkout/payment-links`, {
+  const ref = 'WEB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+  const order = {
+    location_id: s.location,
+    reference_id: ref,
+    line_items: lines,
+    ...(taxOn && lines.some(l => l.applied_taxes)
+      ? { taxes: [{ uid: 'sales-tax', name: 'Sales tax', percentage: String(s.taxPercent), scope: 'LINE_ITEM' }] } : {}),
+  };
+  const r = await square(s, '/v2/online-checkout/payment-links', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       idempotency_key: crypto.randomUUID(),
-      order: { location_id: location, line_items: lines },
+      order,
       checkout_options: {
         ask_for_shipping_address: true,
         redirect_url: `${origin}/shop?order=thanks`,
-        ...(ship > 0 ? { shipping_fee: { name: 'Shipping', charge: { amount: ship, currency: 'USD' } } } : {}),
+        ...(s.shipping > 0 ? { shipping_fee: { name: 'Shipping', charge: { amount: s.shipping, currency: 'USD' } } } : {}),
       },
     }),
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.payment_link) {
-    console.error('square', r.status, JSON.stringify(j.errors || j).slice(0, 500));
+  if (!r.ok || !r.body.payment_link) {
+    console.error('square', r.status, JSON.stringify(r.body.errors || r.body).slice(0, 600));
     return res.status(502).json({ error: 'square' });
   }
-  res.status(200).json({ url: j.payment_link.url });
+  res.status(200).json({ url: r.body.payment_link.url, ref });
 };
