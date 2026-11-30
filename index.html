@@ -501,6 +501,17 @@ footer.foot .wrap{display:block;text-align:left;color:var(--mute);font-size:15px
 }
 
 
+/* page-to-page transition (parlor <-> shop), 2026-11-30: the old page lifts away and the new one rises in over the same
+   black, instead of a hard jump. Browsers without cross-page view transitions get the same move from the script below. */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:pgOut .3s cubic-bezier(.4,0,.6,1) both}
+::view-transition-new(root){animation:pgIn .6s cubic-bezier(.16,.84,.24,1) both}
+::view-transition-group(root){animation-duration:.6s}
+@keyframes pgOut{to{opacity:0;transform:translateY(-14px) scale(.985)}}
+@keyframes pgIn{from{opacity:0;transform:translateY(22px)}}
+html.pg-out body{opacity:0;transform:translateY(-14px) scale(.985);transition:opacity .28s cubic-bezier(.4,0,.6,1),transform .28s cubic-bezier(.4,0,.6,1)}
+html.pg-in body{animation:pgIn .6s cubic-bezier(.16,.84,.24,1) both}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}html.pg-in body{animation:none}}
 </style>
 </head>
 <body>
@@ -948,6 +959,23 @@ if(window.Lenis){const lenis=new Lenis({duration:1.15,smoothWheel:true}); (funct
 
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});
 document.querySelectorAll('.reveal').forEach((el,i)=>{el.style.transitionDelay=(i%4)*70+'ms';io.observe(el)});
+</script>
+<script>
+/* page-to-page transition fallback for browsers without cross-page view transitions */
+(function(){
+  var native='CSSViewTransitionRule' in window, calm=matchMedia('(prefers-reduced-motion:reduce)').matches, d=document.documentElement;
+  try{ if(!native&&!calm&&sessionStorage.getItem('kgp-nav')){d.classList.add('pg-in'); setTimeout(function(){d.classList.remove('pg-in')},700)} sessionStorage.removeItem('kgp-nav') }catch(e){}
+  addEventListener('pageshow',function(){d.classList.remove('pg-out')});
+  if(native||calm) return;
+  document.addEventListener('click',function(e){
+    if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
+    var a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target||a.hasAttribute('download')) return;
+    var u; try{u=new URL(a.href,location.href)}catch(x){return}
+    if(u.origin!==location.origin||u.pathname.replace(/\/$/,'')===location.pathname.replace(/\/$/,'')) return;   // other sites and same-page jumps: leave alone
+    e.preventDefault(); try{sessionStorage.setItem('kgp-nav','1')}catch(x){}
+    d.classList.add('pg-out'); setTimeout(function(){location.href=u.href},270);
+  });
+})();
 </script>
 </body>
 </html>

@@ -31,7 +31,9 @@ module.exports = async (req, res) => {
     shipping_fee_cents: s.shipping || null,
     sales_tax_percent: s.taxPercent || null,
     taxable_categories: s.taxPercent ? s.taxable : null,
-    square_version: s.version,
+    square_version: s.version || 'account default',
+    apple_google_pay: s.wallets,
+    support_email: s.supportEmail || null,
   };
   if (l.status !== 'ACTIVE') return out('location_inactive', info);
   if (!(l.capabilities || []).includes('CREDIT_CARD_PROCESSING')) return out('no_card_processing', info);

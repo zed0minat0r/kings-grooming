@@ -9,6 +9,10 @@ const BY = Object.fromEntries(CATALOG.map(p => [p.h, p]));
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'method' }); }
+  // only this site's own pages may open a checkout (stops other websites from filling the Square order list with junk)
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+  const from = String(req.headers.origin || '').toLowerCase().replace(/^https?:\/\//, '');
+  if (from && from !== host) return res.status(403).json({ error: 'origin' });
   const s = settings();
   if (!s.token || !s.location) return res.status(503).json({ error: 'not_connected' });
 
@@ -43,18 +47,27 @@ module.exports = async (req, res) => {
     ...(taxOn && lines.some(l => l.applied_taxes)
       ? { taxes: [{ uid: 'sales-tax', name: 'Sales tax', percentage: String(s.taxPercent), scope: 'LINE_ITEM' }] } : {}),
   };
-  const r = await square(s, '/v2/online-checkout/payment-links', {
+  const key = crypto.randomUUID();
+  const link = wallets => square(s, '/v2/online-checkout/payment-links', {
     method: 'POST',
     body: JSON.stringify({
-      idempotency_key: crypto.randomUUID(),
+      idempotency_key: key + (wallets ? '' : '-b'),
       order,
       checkout_options: {
         ask_for_shipping_address: true,
         redirect_url: `${origin}/shop?order=thanks`,
+        ...(s.supportEmail ? { merchant_support_email: s.supportEmail } : {}),
+        ...(wallets ? { accepted_payment_methods: { apple_pay: true, google_pay: true } } : {}),
         ...(s.shipping > 0 ? { shipping_fee: { name: 'Shipping', charge: { amount: s.shipping, currency: 'USD' } } } : {}),
       },
     }),
   });
+  let r;
+  try {
+    r = await link(s.wallets);
+    // if this Square account cannot offer Apple Pay / Google Pay, open the plain card checkout instead of failing
+    if (s.wallets && !r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403) r = await link(false);
+  } catch (e) { console.error('square', String(e).slice(0, 300)); return res.status(502).json({ error: 'square' }); }
   if (!r.ok || !r.body.payment_link) {
     console.error('square', r.status, JSON.stringify(r.body.errors || r.body).slice(0, 600));
     return res.status(502).json({ error: 'square' });

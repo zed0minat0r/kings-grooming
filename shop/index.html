@@ -107,6 +107,9 @@ nav .bagbtn.bump{animation:bump .5s var(--ease)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:34px clamp(12px,1.6vw,22px);transition:opacity .25s}
 .grid.swap{opacity:0}
 @media (min-width:900px){.grid{grid-template-columns:repeat(4,1fr);row-gap:44px}}
+/* Mac / desktop sizing 2026-11-30 (Matt: "the individual item blurbs are too big"): five cards a row on wide screens,
+   and the product pop-up is a compact card instead of nearly filling the screen */
+@media (min-width:1200px){.grid{grid-template-columns:repeat(5,1fr);row-gap:38px}.tile b{font-size:15px}.tile .pr{font-size:17px}}
 .tile{display:block;text-align:left;background:none;border:0;cursor:pointer;opacity:0;animation:tin .6s var(--ease) forwards}
 @keyframes tin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .tile .im{position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#fff}
@@ -299,6 +302,39 @@ footer a:hover{color:var(--chalk)}
 /* toast */
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,30px);opacity:0;background:var(--chalk);color:var(--ink);padding:16px 22px;border-radius:999px;font:600 14px/1.2 var(--sans);box-shadow:0 14px 40px rgba(0,0,0,.4);transition:.5s var(--ease);pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+/* motion pass 2026-11-30: photo grows into the product page, item flies to the bag, colour crossfade, counting total */
+.ghost{position:fixed;z-index:95;left:0;top:0;margin:0;object-fit:contain;background:#fff;pointer-events:none;will-change:transform,opacity;transform-origin:0 0}
+.btn:active,.pills button:active,.tile:active .im{transform:scale(.97)}
+.tile .im{transition:transform .3s var(--ease)}
+@keyframes tin2{from{opacity:0;transform:translateY(22px) scale(.965)}to{opacity:1;transform:none}}
+.tile{animation-name:tin2;animation-duration:.7s}
+@keyframes gfade{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
+.gal .rail.sw img{animation:gfade .45s var(--ease)}
+@keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+.opt.need .ol{color:#b3261e}.opt.need .pills{animation:nudge .45s ease}
+.opt .ol b.ask{color:#888;font-weight:500}
+#bag.on .li{animation:lin .55s var(--ease) backwards}
+@keyframes lin{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+#bagN.pop{animation:npop .5s var(--ease)}
+@keyframes npop{0%{transform:scale(.4)}55%{transform:scale(1.35)}100%{transform:scale(1)}}
+/* hero 2026-11-30: the backdrop is the merch itself (a slow wall of the real product tiles), faded out to solid ink
+   before the headline starts so nothing sits behind the words */
+.hero .wall .wr{position:absolute;left:50%;top:-14%;width:128%;display:grid;grid-template-columns:repeat(3,1fr);gap:3.2vw;transform:translateX(-50%) rotate(-9deg);transform-origin:50% 30%}
+.hero .wall .wt{display:flex;flex-direction:column;gap:3.2vw;padding-bottom:3.2vw;will-change:transform;animation:wallUp 46s linear infinite}
+.hero .wall .c1 .wt{animation-name:wallDown;animation-duration:54s}
+.hero .wall .c2 .wt{animation-duration:62s}
+.hero .wall i{display:block;aspect-ratio:1;border-radius:clamp(14px,2vw,22px);overflow:hidden;background:#fff;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.hero .wall i img{display:block;width:100%;height:100%;object-fit:contain;transform:none;animation:none;filter:none}
+@keyframes wallUp{to{transform:translate3d(0,-50%,0)}}
+@keyframes wallDown{from{transform:translate3d(0,-50%,0)}to{transform:translate3d(0,0,0)}}
+@media (max-width:899px){.hero{padding-top:36svh}.hero .wall{bottom:auto;height:44svh}
+  .hero .wall::after{background:linear-gradient(180deg,rgba(11,11,12,.62) 0%,rgba(11,11,12,.2) 26%,rgba(11,11,12,.28) 52%,rgba(11,11,12,.88) 72%,#0b0b0c 82%)}}
+@media (min-width:900px){
+  .hero .wall{width:50%}
+  .hero .wall .wr{width:112%;top:-30%;gap:1.3vw}.hero .wall .wt{gap:1.3vw;padding-bottom:1.3vw}
+  .hero .wall::after{background:linear-gradient(90deg,#0b0b0c 0%,rgba(11,11,12,.72) 14%,rgba(11,11,12,.18) 38%,rgba(11,11,12,.12) 100%),linear-gradient(180deg,rgba(11,11,12,.7) 0%,transparent 22%,transparent 72%,#0b0b0c 100%)}
+}
+@media (prefers-reduced-motion:reduce){.hero .wall .wt{animation:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* phone product sheet: one smooth scroll (photo + details), floating close, swipe down to close */
@@ -312,6 +348,28 @@ footer a:hover{color:var(--chalk)}
   .info{overflow:visible;padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   #pv .x{position:sticky;top:12px;float:right;margin:12px 12px -56px 0}
 }
+/* page-to-page transition (parlor <-> shop), 2026-11-30: the old page lifts away and the new one rises in over the same
+   black, instead of a hard jump. Browsers without cross-page view transitions get the same move from the script below. */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:pgOut .3s cubic-bezier(.4,0,.6,1) both}
+::view-transition-new(root){animation:pgIn .6s cubic-bezier(.16,.84,.24,1) both}
+::view-transition-group(root){animation-duration:.6s}
+@keyframes pgOut{to{opacity:0;transform:translateY(-14px) scale(.985)}}
+@keyframes pgIn{from{opacity:0;transform:translateY(22px)}}
+html.pg-out body{opacity:0;transform:translateY(-14px) scale(.985);transition:opacity .28s cubic-bezier(.4,0,.6,1),transform .28s cubic-bezier(.4,0,.6,1)}
+html.pg-in body{animation:pgIn .6s cubic-bezier(.16,.84,.24,1) both}
+@media (min-width:900px){
+  #pv .box{max-width:980px;height:min(620px,100%)}
+  .info{padding:40px 36px 30px}
+  .info h2{font-size:clamp(28px,2.5vw,36px);margin:10px 0 8px}
+  .info .price{font-size:20px}
+  .opt{margin-top:22px}.opt .ol{margin-bottom:10px}
+  .sws button{width:30px;height:30px}
+  .pills button{min-width:46px;padding:10px 12px;font-size:12px}
+  .buy{margin-top:24px}.buy .btn{padding:15px 22px}
+  .det{margin-top:24px}.det summary{padding:16px 0}.det ul{font-size:14px;gap:7px}
+}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}html.pg-in body{animation:none}}
 </style>
 </head>
 <body>
@@ -325,7 +383,7 @@ footer a:hover{color:var(--chalk)}
 </nav>
 
 <header class="hero">
-  <div class="ph"><img src="/img/shop-chairs.webp" alt="The chairs at A King's Experience Grooming Parlor" fetchpriority="high"></div>
+  <div class="ph wall" aria-hidden="true"><div class="wr"><div class="wc c0"><div class="wt"><i><img src="/img/p20.webp" alt="" decoding="async"></i><i><img src="/img/p03.webp" alt="" decoding="async"></i><i><img src="/img/p18.webp" alt="" decoding="async"></i><i><img src="/img/p22.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p07.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p31.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p20.webp" alt="" decoding="async"></i><i><img src="/img/p03.webp" alt="" decoding="async"></i><i><img src="/img/p18.webp" alt="" decoding="async"></i><i><img src="/img/p22.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p07.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p31.webp" alt="" decoding="async" loading=lazy></i></div></div><div class="wc c1"><div class="wt"><i><img src="/img/p17.webp" alt="" decoding="async"></i><i><img src="/img/p24.webp" alt="" decoding="async"></i><i><img src="/img/p06.webp" alt="" decoding="async"></i><i><img src="/img/p34.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p26.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p09.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p17.webp" alt="" decoding="async"></i><i><img src="/img/p24.webp" alt="" decoding="async"></i><i><img src="/img/p06.webp" alt="" decoding="async"></i><i><img src="/img/p34.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p26.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p09.webp" alt="" decoding="async" loading=lazy></i></div></div><div class="wc c2"><div class="wt"><i><img src="/img/p21.webp" alt="" decoding="async"></i><i><img src="/img/p19.webp" alt="" decoding="async"></i><i><img src="/img/p10.webp" alt="" decoding="async"></i><i><img src="/img/p23.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p28.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p02.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p21.webp" alt="" decoding="async"></i><i><img src="/img/p19.webp" alt="" decoding="async"></i><i><img src="/img/p10.webp" alt="" decoding="async"></i><i><img src="/img/p23.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p28.webp" alt="" decoding="async" loading=lazy></i><i><img src="/img/p02.webp" alt="" decoding="async" loading=lazy></i></div></div></div></div>
   <div class="tx">
     <span class="kick reveal">The Kings Collection</span>
     <h1 class="reveal"><span class="chrome">Wear the</span><em class="chrome">crown.</em></h1>
@@ -454,7 +512,7 @@ chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
   const top=$('#collection .bar').getBoundingClientRect().top; if(top<72) scrollTo({top:scrollY+top-72,behavior:'smooth'})});
 sortSel.addEventListener('change',swapRender);
 addEventListener('resize',placeUL);
-grid.addEventListener('click',e=>{const t=e.target.closest('.tile'); if(t)openPV(t.dataset.h)});
+grid.addEventListener('click',e=>{const t=e.target.closest('.tile'); if(t)openPV(t.dataset.h,true,t.querySelector('.im img.main'))});
 render(); document.fonts&&document.fonts.ready.then(placeUL);
 {const F=CAT[0], fs=colorOpt(F)>=0?F.opts[colorOpt(F)].v:[], fe=$('#feat');
  fe.innerHTML=`<div class="fi"><img src="${F.cover}" alt="${esc(F.n)}"></div><div class="ft"><span class="lbl">Featured</span><h3>${esc(F.n)}</h3><p class="pr">${hasRange(F)?'From ':''}${money(F.base)}</p>${fs.length>1?`<div class="sw">${fs.map(v=>`<i style="background:${v.hex}"></i>`).join('')}</div>`:''}<div class="acts"><button class="btn solid">Shop now</button></div></div>`;
@@ -467,7 +525,9 @@ scrim.onclick=()=>{if(bag.classList.contains('on'))closeBag();else closePV()};
 addEventListener('keydown',e=>{if(e.key!=='Escape')return; if(bag.classList.contains('on'))closeBag(); else if(pv.classList.contains('on'))closePV()});
 
 /* ---------- product view ---------- */
-let P=null, sel=[], qty=1, lastFocus=null;
+let P=null, sel=[], qty=1, lastFocus=null, picked=new Set();
+const mustPick=()=>P.opts.map((o,i)=>i).filter(i=>P.opts[i].v.length>1&&!P.opts[i].v.some(v=>v.hex)&&!picked.has(i));
+const addLabel=()=>{const m=mustPick(); $('#addBtn').textContent=m.length?'Select '+P.opts[m[0]].t.toLowerCase():'Add to bag'};
 const rail=$('#rail'), dots=$('#dots'), thumbs=$('#thumbs');
 function keyOf(s){return s.join('-')}
 function valid(i,v){const t=[...sel];t[i]=v;return P.ok.includes(keyOf(t))}
@@ -492,22 +552,39 @@ function opts(){
     const isC=o.v.some(v=>v.hex);
     const btns=o.v.map((v,k)=>{const dis=!valid(i,k);
       return isC?`<button data-o="${i}" data-v="${k}" class="${k===sel[i]?'on':''}" style="background:${v.hex}" aria-label="${esc(v.n)}" title="${esc(v.n)}" ${dis?'disabled':''}></button>`
-               :`<button data-o="${i}" data-v="${k}" class="${k===sel[i]?'on':''}" ${dis?'disabled':''}>${esc(v.n)}</button>`}).join('');
-    return `<div class="opt"><div class="ol">${o.t}<b>${esc(o.v[sel[i]].n)}</b></div><div class="${isC?'sws':'pills'}">${btns}</div></div>`}).join('');
-  $('#pvPrice').textContent=money(priceOf(P,keyOf(sel)));
+               :`<button data-o="${i}" data-v="${k}" class="${k===sel[i]&&picked.has(i)?'on':''}" ${dis?'disabled':''}>${esc(v.n)}</button>`}).join('');
+    const ask=!isC&&!picked.has(i);
+    return `<div class="opt" data-opt="${i}"><div class="ol">${o.t}<b class="${ask?'ask':''}">${ask?'Choose':esc(o.v[sel[i]].n)}</b></div><div class="${isC?'sws':'pills'}">${btns}</div></div>`}).join('');
+  const open=mustPick().length>0;
+  $('#pvPrice').textContent=(open&&hasRange(P)?'From '+money(P.base):money(priceOf(P,keyOf(sel)))); addLabel();
 }
 $('#pvOpts').addEventListener('click',e=>{const b=e.target.closest('button[data-o]');if(!b||b.disabled)return;
   const i=+b.dataset.o,v=+b.dataset.v, prevImg=P.opts[i].v[sel[i]].im;
-  sel[i]=v;
-  if(!P.ok.includes(keyOf(sel))){const f=P.ok.map(k=>k.split('-').map(Number)).find(s=>s[i]===v); if(f)sel=f}
-  opts(); if(P.opts[i].v[v].im||prevImg) gallery()});
+  sel[i]=v; picked.add(i);
+  if(!P.ok.includes(keyOf(sel))){const f=P.ok.map(k=>k.split('-').map(Number)).find(s=>s[i]===v); if(f){f.forEach((x,k)=>{if(k!==i&&x!==sel[k])picked.delete(k)});sel=f}}
+  opts(); if(P.opts[i].v[v].im||prevImg){gallery(); rail.classList.remove('sw'); void rail.offsetWidth; rail.classList.add('sw')}});
 document.querySelectorAll('#pv [data-q]').forEach(b=>b.onclick=()=>{qty=Math.max(1,Math.min(20,qty+ +b.dataset.q));$('#pvQ').textContent=qty});
-function openPV(h,push=true){
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const EASE='cubic-bezier(.16,.84,.24,1)';
+function ghostOf(img,r){const g=document.createElement('img'); g.className='ghost'; g.src=img.currentSrc||img.src; g.alt=''; g.style.width=r.width+'px'; g.style.height=r.height+'px'; g.style.transform=`translate3d(${r.left}px,${r.top}px,0)`; document.body.appendChild(g); return g}
+function growFrom(img){
+  if(calm||!img||!img.animate)return; const a=img.getBoundingClientRect(), first=rail.querySelector('img'); if(!first||a.width<10)return;
+  const phone=innerWidth<900, b0=first.getBoundingClientRect(), dy=phone?pvBox.offsetHeight:40;      // where the photo will sit once the sheet is up
+  const b={left:b0.left,top:b0.top-dy,width:b0.width,height:b0.height}; if(b.width<10)return;
+  const g=ghostOf(img,a); g.style.borderRadius='18px';
+  const an=g.animate([{transform:`translate3d(${a.left}px,${a.top}px,0) scale(1)`,borderRadius:'18px'},{transform:`translate3d(${b.left}px,${b.top}px,0) scale(${b.width/a.width},${b.height/a.height})`,borderRadius:'0px'}],{duration:phone?560:620,easing:EASE,fill:'forwards'});
+  g.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:phone?560:620,fill:'forwards'});   // melts into the real photo as it lands
+  an.onfinish=()=>g.remove();
+  setTimeout(()=>{g.isConnected&&g.remove()},1400);
+}
+function openPV(h,push=true,from=null){
   P=BY[h]; if(!P)return; lastFocus=document.activeElement;
-  sel=P.ok[0].split('-').map(Number); qty=1; $('#pvQ').textContent=1;
+  {const ci=colorOpt(P), k0=(ci>=0&&P.dc!=null&&P.ok.find(k=>+k.split('-')[ci]===P.dc))||P.ok[0]; sel=k0.split('-').map(Number)}   // opens on the colour shown on its tile
+  picked=new Set(); qty=1; $('#pvQ').textContent=1; rail.classList.remove('sw');
   $('#pvCat').textContent=P.c==='Decals'?'Decal':P.c.replace(/s$/,'');
   $('#pvName').textContent=P.n; $('#pvDet').innerHTML=P.d.map(d=>`<li>${esc(d)}</li>`).join('');
   gallery(); opts(); $('.info').scrollTop=0; pvBox.scrollTop=0; pvRail.style.transform='';
+  growFrom(from);
   pv.classList.add('on'); pv.setAttribute('aria-hidden','false'); lock();
   if(push&&location.hash!=='#p='+h) history.pushState({pv:h},'','#p='+h);
   if(matchMedia('(hover:hover)').matches)setTimeout(()=>$('#pv .x').focus({preventScroll:true}),60);
@@ -539,11 +616,14 @@ try{BAG=JSON.parse(localStorage.getItem('kings-bag')||'[]').filter(l=>BY[l.h]&&B
 const save=()=>{try{localStorage.setItem('kings-bag',JSON.stringify(BAG))}catch(e){}};
 function varText(p,s){return p.opts.map((o,i)=>o.v.length>1?o.v[s[i]].n:null).filter(Boolean).join(' / ')}
 function lineImg(p,s){for(let i=0;i<p.opts.length;i++){const v=p.opts[i].v[s[i]];if(v.im&&v.im.length)return IMG(v.im[0])} return p.cover}
+let subNow=null, subRaf=0;
+function countTo(el,to){cancelAnimationFrame(subRaf); const from=subNow; subNow=to; if(from==null||from===to||calm||!bag.classList.contains('on')){el.textContent=money(to);return}
+  const t0=performance.now(); const step=t=>{const k=Math.min(1,(t-t0)/420), e=1-Math.pow(1-k,3); el.textContent=money(Math.round((from+(to-from)*e)/100)*100); if(k<1)subRaf=requestAnimationFrame(step); else el.textContent=money(to)}; subRaf=requestAnimationFrame(step)}
 function drawBag(){
   const n=BAG.reduce((a,l)=>a+l.q,0), sub=BAG.reduce((a,l)=>a+l.q*priceOf(BY[l.h],l.sel.join('-')),0);
   $('#bagN').textContent=n||''; $('#bagC').textContent=n?`(${n})`:'';
-  $('#bagSub').textContent=money(sub); $('#bagFoot').style.display=n?'':'none';
-  $('#bagList').innerHTML=n?BAG.map((l,k)=>{const p=BY[l.h];return `<div class="li"><div class="lim" data-h="${p.h}"><img src="${lineImg(p,l.sel)}" alt=""></div><div class="lt"><b>${esc(p.n)}</b><span class="v">${esc(varText(p,l.sel))}</span><button class="rm" data-rm="${k}">Remove</button><div class="row"><div class="qty"><button data-lq="${k}" data-d="-1" aria-label="Less">&minus;</button><span>${l.q}</span><button data-lq="${k}" data-d="1" aria-label="More">+</button></div><span class="lp">${money(l.q*priceOf(p,l.sel.join('-')))}</span></div></div></div>`}).join('')
+  countTo($('#bagSub'),sub); $('#bagFoot').style.display=n?'':'none';
+  $('#bagList').innerHTML=n?BAG.map((l,k)=>{const p=BY[l.h];return `<div class="li" style="animation-delay:${Math.min(k,6)*70}ms"><div class="lim" data-h="${p.h}"><img src="${lineImg(p,l.sel)}" alt=""></div><div class="lt"><b>${esc(p.n)}</b><span class="v">${esc(varText(p,l.sel))}</span><button class="rm" data-rm="${k}">Remove</button><div class="row"><div class="qty"><button data-lq="${k}" data-d="-1" aria-label="Less">&minus;</button><span>${l.q}</span><button data-lq="${k}" data-d="1" aria-label="More">+</button></div><span class="lp">${money(l.q*priceOf(p,l.sel.join('-')))}</span></div></div></div>`}).join('')
     :`<div class="empty"><h4>Your bag is empty.</h4><p>Find something worthy of the crown.</p><button class="btn" data-shop>Shop the collection</button></div>`;
 }
 $('#bagList').addEventListener('click',e=>{
@@ -557,22 +637,37 @@ $('#bagList').addEventListener('click',e=>{
 function openBag(){bag.classList.add('on');bag.setAttribute('aria-hidden','false');lock();if(matchMedia('(hover:hover)').matches)setTimeout(()=>bag.querySelector('.x').focus({preventScroll:true}),60)}
 function closeBag(){bag.classList.remove('on');bag.setAttribute('aria-hidden','true');lock()}
 $('#bagBtn').onclick=openBag; bag.querySelector('[data-close]').onclick=closeBag;
+function flyToBag(){
+  const im=rail.children[curIdx()]||rail.querySelector('img'), bb=$('#bagBtn'); if(calm||!im||!im.animate)return 0;
+  let a=im.getBoundingClientRect(); if(a.bottom<120)a=$('#addBtn').getBoundingClientRect();   // photo scrolled away: leave from the button
+  const b=bb.getBoundingClientRect(), w=Math.min(a.width,a.height)*.5, x0=a.left+(a.width-w)/2, y0=a.top+(a.height-w)/2, k=26/w;
+  const g=ghostOf(im,{left:x0,top:y0,width:w,height:w}); g.style.borderRadius='16px'; g.style.boxShadow='0 18px 40px rgba(0,0,0,.28)';
+  const x1=b.left+b.width/2-13, y1=b.top+b.height/2-13, mx=(x0+x1)/2, my=Math.min(y0,y1)-40;
+  g.animate([{transform:`translate3d(${x0}px,${y0}px,0) scale(1)`,opacity:1},{transform:`translate3d(${mx}px,${my}px,0) scale(${(1+k)/2})`,opacity:1,offset:.55},{transform:`translate3d(${x1}px,${y1}px,0) scale(${k})`,opacity:.2}],{duration:620,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>g.remove();
+  return 560;
+}
 $('#addBtn').onclick=()=>{
+  const need=mustPick(); if(need.length){const el=$('#pvOpts').querySelector(`[data-opt="${need[0]}"]`); if(el){el.classList.remove('need'); void el.offsetWidth; el.classList.add('need'); el.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'})} return}
+  const wait=flyToBag();
   const ex=BAG.find(l=>l.h===P.h&&l.sel.join('-')===keyOf(sel));
   if(ex)ex.q=Math.min(20,ex.q+qty); else BAG.push({h:P.h,sel:[...sel],q:qty});
   save(); drawBag(); $('#bagMsg').textContent='';
-  const bb=$('#bagBtn'); bb.classList.remove('bump'); void bb.offsetWidth; bb.classList.add('bump');
-  closePV(); setTimeout(openBag,380);
+  const bb=$('#bagBtn'), bn=$('#bagN');
+  setTimeout(()=>{bb.classList.remove('bump'); bn.classList.remove('pop'); void bb.offsetWidth; bb.classList.add('bump'); bn.classList.add('pop')},wait);
+  closePV(); setTimeout(openBag,wait?wait+260:380);
 };
 const toast=(t,ms=3200)=>{const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),ms)};
+const payHTML=$('#payBtn').innerHTML;
+addEventListener('pageshow',()=>{const b=$('#payBtn'); b.disabled=false; b.innerHTML=payHTML});   // back from Square: button works again
 $('#payBtn').onclick=async()=>{
-  const b=$('#payBtn'), html=b.innerHTML; b.disabled=true; b.innerHTML='<span class="spin"></span>Opening Square';
+  const b=$('#payBtn'), html=payHTML; if(b.disabled)return; b.disabled=true; b.innerHTML='<span class="spin"></span>Opening Square';
   $('#bagMsg').textContent='';
   try{
     const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:BAG})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.url){location.href=j.url;return}
-    $('#bagMsg').textContent=j.error==='not_connected'?'Online checkout opens as soon as the shop finishes connecting Square. Your bag is saved.':'Checkout could not open just now. Please try again in a moment.';
+    if(r.ok&&j.url){try{sessionStorage.setItem('kings-pay',j.ref||'1')}catch(e){} location.href=j.url;return}
+    if(j.error==='empty'){BAG=[];save();drawBag()}
+    $('#bagMsg').textContent=j.error==='not_connected'?'Online checkout opens as soon as the shop finishes connecting Square. Your bag is saved.':j.error==='empty'?'Those items are no longer available. Please add them again.':'Checkout could not open just now. Please try again in a moment.';
   }catch(e){$('#bagMsg').textContent='Checkout could not open just now. Please try again in a moment.'}
   b.disabled=false; b.innerHTML=html;
 };
@@ -580,8 +675,26 @@ drawBag();
 
 /* deep link + thank-you return from Square */
 const qs=new URLSearchParams(location.search);
-if(qs.get('order')==='thanks'){BAG=[];save();drawBag();toast('Thank you. Your order is in, and a receipt is on its way.',6000);history.replaceState(null,'','/shop')}
+if(qs.get('order')==='thanks'){let started=null; try{started=sessionStorage.getItem('kings-pay'); sessionStorage.removeItem('kings-pay')}catch(e){}
+  if(started){BAG=[];save();drawBag();toast('Thank you. Your order is in, and a receipt is on its way.',6000)} history.replaceState(null,'','/shop')}
 const m=location.hash.match(/^#p=(.+)$/); if(m&&BY[m[1]]){history.replaceState(null,'','/shop');history.pushState({pv:m[1]},'','#p='+m[1]);openPV(m[1],false)}
+})();
+</script>
+<script>
+/* page-to-page transition fallback for browsers without cross-page view transitions */
+(function(){
+  var native='CSSViewTransitionRule' in window, calm=matchMedia('(prefers-reduced-motion:reduce)').matches, d=document.documentElement;
+  try{ if(!native&&!calm&&sessionStorage.getItem('kgp-nav')){d.classList.add('pg-in'); setTimeout(function(){d.classList.remove('pg-in')},700)} sessionStorage.removeItem('kgp-nav') }catch(e){}
+  addEventListener('pageshow',function(){d.classList.remove('pg-out')});
+  if(native||calm) return;
+  document.addEventListener('click',function(e){
+    if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
+    var a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target||a.hasAttribute('download')) return;
+    var u; try{u=new URL(a.href,location.href)}catch(x){return}
+    if(u.origin!==location.origin||u.pathname.replace(/\/$/,'')===location.pathname.replace(/\/$/,'')) return;   // other sites and same-page jumps: leave alone
+    e.preventDefault(); try{sessionStorage.setItem('kgp-nav','1')}catch(x){}
+    d.classList.add('pg-out'); setTimeout(function(){location.href=u.href},270);
+  });
 })();
 </script>
 </body>

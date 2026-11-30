@@ -25,6 +25,8 @@ Optional:
 | `SHIPPING_FEE_CENTS` | flat shipping per order in cents, e.g. `599` for $5.99 |
 | `SALES_TAX_PERCENT` | e.g. `6`. Only charged on `TAXABLE_CATEGORIES` (default `Decals`; PA does not tax most clothing). Confirm with his accountant. |
 | `SQUARE_ENV` | `sandbox` only when testing with a Sandbox token |
+| `SUPPORT_EMAIL` | email shown to buyers on Square's checkout page for order questions |
+| `SQUARE_WALLETS` | `off` to hide Apple Pay / Google Pay (on by default; falls back to card-only if the account cannot offer them) |
 
 Then redeploy (Deployments > ... > Redeploy, or `npx vercel deploy --prod --yes`).
 
